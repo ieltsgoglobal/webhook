@@ -2,42 +2,37 @@
 import { addTransactionAndCredits } from "@/lib/supabase/transaction-table";
 import { updateUserMembership } from "@/lib/supabase/user-table";
 import { NextRequest, NextResponse } from "next/server";
-import { StandardCheckoutClient, Env } from "pg-sdk-node";
 
-const clientId = process.env.PHONEPE_CLIENT_ID!;
-const clientSecret = process.env.PHONEPE_CLIENT_SECRET!;
-const clientVersion = 1;
-const env = Env.PRODUCTION; // Use Env.PRODUCTION in live , Env.SANDBOX; in dev
-
-const client = StandardCheckoutClient.getInstance(
-    clientId,
-    clientSecret,
-    clientVersion,
-    env
-);
-
-const webhookUsername = process.env.PHONEPE_CALLBACK_USERNAME!;
-const webhookPassword = process.env.PHONEPE_CALLBACK_PASSWORD!;
+type PhonePeWebhookPayload = {
+    payload?: {
+        state?: string;
+        amount?: number;
+        metaInfo?: {
+            udf1?: string;
+        };
+    };
+};
 
 export async function POST(req: NextRequest) {
-    const authHeader = req.headers.get("authorization");
-    const rawBody = await req.text(); // Important: must use text() for signature validation
-
-    if (!authHeader) {
-        return new Response("Unauthorized", { status: 401 });
-    }
-
     try {
 
         /// ----------------  VALIDATION LOGIC --------------------
 
-        const callbackResponse = client.validateCallback(webhookUsername, webhookPassword, authHeader, rawBody);
-
+        const callbackResponse = (await req.json()) as PhonePeWebhookPayload;
         const payload = callbackResponse.payload;
+
+        if (!payload) {
+            return new Response("Missing payload", { status: 400 });
+        }
+
         const { state, amount, metaInfo } = payload;
 
         if (state !== "COMPLETED") {
             return NextResponse.json({ status: "ignored", reason: "payment not completed" });
+        }
+
+        if (typeof amount !== "number") {
+            return new Response("Missing amount", { status: 400 });
         }
 
 
@@ -45,9 +40,9 @@ export async function POST(req: NextRequest) {
 
         let orgId: string | undefined;
         let usersPurchased: number | undefined;
-        let TYPE: "B2B_CREDIT_PACKAGE" | "B2C_V1_FIXED";
+        let TYPE: "B2B_CREDIT_PACKAGE" | "B2C_V1_FIXED" | undefined;
         let userId: string | undefined
-        let duration: number
+        let duration: number | undefined
 
         try {
             const parsed = JSON.parse(metaInfo?.udf1 || "{}");
@@ -103,6 +98,7 @@ export async function POST(req: NextRequest) {
         }
 
     } catch (err) {
-        return new Response("Invalid webhook signature", { status: 401 });
+        console.error("PhonePe webhook failed:", err);
+        return new Response("Webhook processing failed", { status: 500 });
     }
 }

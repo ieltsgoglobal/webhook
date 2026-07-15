@@ -28,13 +28,10 @@ export async function POST(req: NextRequest) {
     }
 
     try {
-        // Validate webhook signature
-        const callbackResponse = client.validateCallback(
-            webhookUsername,
-            webhookPassword,
-            authHeader,
-            rawBody
-        );
+
+        /// ----------------  VALIDATION LOGIC --------------------
+
+        const callbackResponse = client.validateCallback(webhookUsername, webhookPassword, authHeader, rawBody);
 
         const payload = callbackResponse.payload;
         const { state, amount, metaInfo } = payload;

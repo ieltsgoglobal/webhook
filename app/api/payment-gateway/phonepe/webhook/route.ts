@@ -87,6 +87,7 @@ export async function POST(req: NextRequest) {
                     membership_type: "B2C_V1_FIXED",
                     durationInDays: duration,
                     paymentAmount: amount / 100,
+                    gateway: "PHONEPE",
                     paymentDate: new Date(),
                 });
 

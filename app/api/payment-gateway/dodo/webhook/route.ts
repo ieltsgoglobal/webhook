@@ -1,6 +1,8 @@
 import { updateUserMembership } from "@/lib/supabase/user-table";
 import { NextRequest, NextResponse } from "next/server";
 
+const DODO_USD_TO_INR_RATE = 95;
+
 type DodoWebhookPayload = {
     data?: {
         status?: string;
@@ -45,7 +47,8 @@ export async function POST(req: NextRequest) {
                     userId,
                     membership_type: "B2C_V1_FIXED",
                     durationInDays: duration,
-                    paymentAmount: (payment.total_amount ? payment.total_amount : 0) / 100,
+                    paymentAmount: ((payment.total_amount ? payment.total_amount : 0) / 100) * DODO_USD_TO_INR_RATE,
+                    gateway: "DODO",
                     paymentDate: new Date(),
                 });
 

@@ -1,3 +1,4 @@
+import { scheduleReferralConversion } from "@/lib/ugc/referral-conversion";
 import { updateUserMembership } from "@/lib/supabase/user-table";
 import { NextRequest, NextResponse } from "next/server";
 
@@ -42,13 +43,20 @@ export async function POST(req: NextRequest) {
                     return new Response("Missing userId or duration", { status: 400 });
                 }
 
-                await updateUserMembership({
+                const paymentDate = new Date();
+                const user = await updateUserMembership({
                     userId,
                     membership_type: "B2C_V1_FIXED",
                     durationInDays: duration,
                     paymentAmount: Number(priceInr ?? 0),
                     gateway: "DODO",
-                    paymentDate: new Date(),
+                    paymentDate,
+                });
+
+                scheduleReferralConversion({
+                    referralCode: user.ugc_creator_id,
+                    confirmedAt: paymentDate.toISOString(),
+                    amountInPaise: payment.total_amount,
                 });
 
                 return NextResponse.json({ success: true, handled: TYPE });
